@@ -490,6 +490,34 @@ func TestSharedIteratorDatastore_Read(t *testing.T) {
 
 		require.Empty(t, length(&internalStorage.read))
 	})
+	t.Run("error_from_another_client_is_not_shared", func(t *testing.T) {
+		mockController := gomock.NewController(t)
+		defer mockController.Finish()
+		mockDatastore := mocks.NewMockOpenFGADatastore(mockController)
+		storeID := ulid.Make().String()
+		internalStorage := NewSharedIteratorDatastoreStorage()
+		ds := NewSharedIteratorDatastore(mockDatastore, internalStorage)
+
+		// Another client stored the item for this key, and its read failed because its own context
+		// was cancelled. The item stays in the map until that client removes it.
+		internalStorage.read.Store(storage.ReadKey(storeID, filter), &storageItem{
+			producer: func() (*sharedIterator, error) {
+				return nil, context.Canceled
+			},
+		})
+
+		mockDatastore.EXPECT().
+			Read(gomock.Any(), storeID, filter, storage.ReadOptions{}).
+			Return(storage.NewStaticTupleIterator(tuples), nil)
+		iter, err := ds.Read(ctx, storeID, filter, storage.ReadOptions{})
+		require.NoError(t, err)
+
+		// this should not come from the map
+		_, ok := iter.(*sharedIterator)
+		require.False(t, ok)
+
+		iter.Stop()
+	})
 	t.Run("bypass_due_to_map_size_limit", func(t *testing.T) {
 		mockController := gomock.NewController(t)
 		defer mockController.Finish()
@@ -771,6 +799,34 @@ func TestSharedIteratorDatastore_ReadUsersetTuples(t *testing.T) {
 
 		require.Empty(t, length(&internalStorage.rut))
 	})
+	t.Run("error_from_another_client_is_not_shared", func(t *testing.T) {
+		mockController := gomock.NewController(t)
+		defer mockController.Finish()
+		mockDatastore := mocks.NewMockOpenFGADatastore(mockController)
+		storeID := ulid.Make().String()
+		internalStorage := NewSharedIteratorDatastoreStorage()
+		ds := NewSharedIteratorDatastore(mockDatastore, internalStorage)
+
+		// Another client stored the item for this key, and its read failed because its own context
+		// was cancelled. The item stays in the map until that client removes it.
+		internalStorage.rut.Store(storage.ReadUsersetTuplesKey(storeID, filter), &storageItem{
+			producer: func() (*sharedIterator, error) {
+				return nil, context.Canceled
+			},
+		})
+
+		mockDatastore.EXPECT().
+			ReadUsersetTuples(gomock.Any(), storeID, filter, options).
+			Return(storage.NewStaticTupleIterator(tuples), nil)
+		iter, err := ds.ReadUsersetTuples(ctx, storeID, filter, options)
+		require.NoError(t, err)
+
+		// this should not come from the map
+		_, ok := iter.(*sharedIterator)
+		require.False(t, ok)
+
+		iter.Stop()
+	})
 	t.Run("bypass_due_to_map_size_limit", func(t *testing.T) {
 		mockController := gomock.NewController(t)
 		defer mockController.Finish()
@@ -1045,6 +1101,34 @@ func TestSharedIteratorDatastore_ReadStartingWithUser(t *testing.T) {
 		// other request should also return error
 		_, err = ds.ReadStartingWithUser(ctx, storeID, filter1, options)
 		require.Error(t, err)
+	})
+	t.Run("error_from_another_client_is_not_shared", func(t *testing.T) {
+		mockController := gomock.NewController(t)
+		defer mockController.Finish()
+		mockDatastore := mocks.NewMockOpenFGADatastore(mockController)
+		storeID := ulid.Make().String()
+		internalStorage := NewSharedIteratorDatastoreStorage()
+		ds := NewSharedIteratorDatastore(mockDatastore, internalStorage)
+
+		// Another client stored the item for this key, and its read failed because its own context
+		// was cancelled. The item stays in the map until that client removes it.
+		internalStorage.rswu.Store(storage.ReadStartingWithUserKey(storeID, filter), &storageItem{
+			producer: func() (*sharedIterator, error) {
+				return nil, context.Canceled
+			},
+		})
+
+		mockDatastore.EXPECT().
+			ReadStartingWithUser(gomock.Any(), storeID, filter, options).
+			Return(storage.NewStaticTupleIterator(tuples), nil)
+		iter, err := ds.ReadStartingWithUser(ctx, storeID, filter, options)
+		require.NoError(t, err)
+
+		// this should not come from the map
+		_, ok := iter.(*sharedIterator)
+		require.False(t, ok)
+
+		iter.Stop()
 	})
 	t.Run("bypass_due_to_map_size_limit", func(t *testing.T) {
 		mockController := gomock.NewController(t)
