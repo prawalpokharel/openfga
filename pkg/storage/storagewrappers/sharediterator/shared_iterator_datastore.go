@@ -311,6 +311,13 @@ func (sf *IteratorDatastore) ReadStartingWithUser(
 	// If this is the first time the iterator is accessed, it will call the producer function to create a new iterator.
 	it, created, err := item.unwrap()
 	if err != nil {
+		if loaded {
+			// The item was stored by another request, and its producer reads with that request's context.
+			// The error is therefore not an error of this request (it can be the other request's
+			// context cancellation), so we fall back to the inner RelationshipTupleReader.
+			sharedIteratorBypassed.WithLabelValues(storage.OperationReadStartingWithUser).Inc()
+			return sf.RelationshipTupleReader.ReadStartingWithUser(ctx, store, filter, options)
+		}
 		sf.internalStorage.rswu.CompareAndDelete(cacheKey, newStorageItem)
 		return nil, err
 	}
@@ -392,6 +399,13 @@ func (sf *IteratorDatastore) ReadUsersetTuples(
 	// If this is the first time the iterator is accessed, it will call the producer function to create a new iterator.
 	it, created, err := item.unwrap()
 	if err != nil {
+		if loaded {
+			// The item was stored by another request, and its producer reads with that request's context.
+			// The error is therefore not an error of this request (it can be the other request's
+			// context cancellation), so we fall back to the inner RelationshipTupleReader.
+			sharedIteratorBypassed.WithLabelValues(storage.OperationReadUsersetTuples).Inc()
+			return sf.RelationshipTupleReader.ReadUsersetTuples(ctx, store, filter, options)
+		}
 		sf.internalStorage.rut.CompareAndDelete(cacheKey, newStorageItem)
 		return nil, err
 	}
@@ -471,6 +485,13 @@ func (sf *IteratorDatastore) Read(
 	// If this is the first time the iterator is accessed, it will call the producer function to create a new iterator.
 	it, created, err := item.unwrap()
 	if err != nil {
+		if loaded {
+			// The item was stored by another request, and its producer reads with that request's context.
+			// The error is therefore not an error of this request (it can be the other request's
+			// context cancellation), so we fall back to the inner RelationshipTupleReader.
+			sharedIteratorBypassed.WithLabelValues(storage.OperationRead).Inc()
+			return sf.RelationshipTupleReader.Read(ctx, store, filter, options)
+		}
 		sf.internalStorage.read.CompareAndDelete(cacheKey, newStorageItem)
 		return nil, err
 	}
