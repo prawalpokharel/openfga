@@ -90,8 +90,7 @@ func ValidateTupleForRead(typesys *typesystem.TypeSystem, tk *openfgav1.TupleKey
 // tupleset. This method ensures the following are *not* possible:
 //
 // 1. `document:1#parent@folder:1#parent` (cannot evaluate/assign a userset value to a tupleset relation)
-// 2. `document:1#parent@*` (cannot evaluate/assign untyped wildcard to a tupleset relation (1.0 models))
-// 3. `document:1#parent@folder:*` (cannot evaluate/assign typed wildcard to a tupleset relation (1.1. Models)).
+// 2. `document:1#parent@folder:*` (cannot evaluate/assign typed wildcard to a tupleset relation).
 func validateTuplesetRestrictions(typesys *typesystem.TypeSystem, tk *openfgav1.TupleKey) error {
 	objectType := tuple.GetType(tk.GetObject())
 	relation := tk.GetRelation()
@@ -121,9 +120,9 @@ func validateTuplesetRestrictions(typesys *typesystem.TypeSystem, tk *openfgav1.
 
 	user := tk.GetUser()
 
-	// tupleset relation involving a wildcard (covers the '*' and 'type:*' cases)
-	// should precede IsValidObject due to old model (1.0) support were wildcards didn't have type
-	if tuple.IsWildcard(user) {
+	// tupleset relation involving a typed wildcard (e.g. 'folder:*')
+	// should precede IsValidObject because 'type:*' is also a valid object
+	if tuple.IsTypedWildcard(user) {
 		return fmt.Errorf("unexpected wildcard relationship with tupleset relation '%s#%s'", objectType, relation)
 	}
 
@@ -437,10 +436,9 @@ func ValidateRelation(typesys *typesystem.TypeSystem, tk *openfgav1.TupleKey) er
 }
 
 // ValidateUser validates the 'user' string provided by validating that it meets
-// the model constraints. For 1.0 and 1.1 models if the user field is a userset
-// value, then the objectType and relation must be defined. For 1.1 models the
-// user field must either be a userset or an object, and if it's an object we
-// verify the objectType is defined in the model.
+// the model constraints. The user field must either be a userset or an object,
+// and its objectType must be defined in the model. If the user field is a userset
+// value, then its relation must be defined as well.
 func ValidateUser(typesys *typesystem.TypeSystem, user string) error {
 	if !tuple.IsValidUser(user) {
 		return fmt.Errorf("the 'user' field is malformed")
@@ -450,20 +448,17 @@ func ValidateUser(typesys *typesystem.TypeSystem, user string) error {
 	isValidUserset := tuple.IsObjectRelation(user)
 	userObject, userRelation := tuple.SplitObjectRelation(user)
 	userObjectType := tuple.GetType(userObject)
-	schemaVersion := typesys.GetSchemaVersion()
 
-	if typesystem.IsSchemaVersionSupported(schemaVersion) {
-		if !isValidObject && !isValidUserset {
-			return fmt.Errorf("the 'user' field must be an object (e.g. document:1) or an 'object#relation' or a typed wildcard (e.g. group:*)")
-		}
-
-		_, ok := typesys.GetTypeDefinition(userObjectType)
-		if !ok {
-			return &tuple.TypeNotFoundError{TypeName: userObjectType}
-		}
+	if !isValidObject && !isValidUserset {
+		return fmt.Errorf("the 'user' field must be an object (e.g. document:1) or an 'object#relation' or a typed wildcard (e.g. group:*)")
 	}
 
-	// for 1.0 and 1.1 models if the 'user' field is a userset then we validate the 'object#relation'
+	_, ok := typesys.GetTypeDefinition(userObjectType)
+	if !ok {
+		return &tuple.TypeNotFoundError{TypeName: userObjectType}
+	}
+
+	// if the 'user' field is a userset then we validate the 'object#relation'
 	// by making sure the user objectType and relation are defined in the model.
 	if isValidUserset {
 		_, err := typesys.GetRelation(userObjectType, userRelation)

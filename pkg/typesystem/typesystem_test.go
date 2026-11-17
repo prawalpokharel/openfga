@@ -6124,6 +6124,20 @@ func TestHasTypeInfo(t *testing.T) {
 	}
 }
 
+func TestHasTypeInfoWithoutSchemaVersion(t *testing.T) {
+	typesys, err := New(&openfgav1.AuthorizationModel{
+		TypeDefinitions: []*openfgav1.TypeDefinition{{
+			Type:      "folder",
+			Relations: map[string]*openfgav1.Userset{"allowed": This()},
+		}},
+	})
+	require.NoError(t, err)
+
+	hasTypeInfo, err := typesys.HasTypeInfo("folder", "allowed")
+	require.NoError(t, err)
+	require.True(t, hasTypeInfo)
+}
+
 func TestPathExists(t *testing.T) {
 	type pathTest struct {
 		user        string

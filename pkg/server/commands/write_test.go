@@ -451,6 +451,34 @@ func TestWriteCommand(t *testing.T) {
 			expectedResponse: &openfgav1.WriteResponse{},
 		},
 		{
+			name: "delete_of_tuple_with_user_without_type_should_succeed",
+			setMock: func(mockDatastore *mockstorage.MockOpenFGADatastore) {
+				mockDatastore.EXPECT().Write(gomock.Any(), storeID, gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+			},
+			deletes: &openfgav1.WriteRequestDeletes{
+				TupleKeys: []*openfgav1.TupleKeyWithoutCondition{{
+					Object:   "document:1",
+					Relation: "viewer",
+					User:     "maria",
+				}},
+			},
+			expectedResponse: &openfgav1.WriteResponse{},
+		},
+		{
+			name: "delete_of_tuple_with_untyped_wildcard_should_succeed",
+			setMock: func(mockDatastore *mockstorage.MockOpenFGADatastore) {
+				mockDatastore.EXPECT().Write(gomock.Any(), storeID, gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+			},
+			deletes: &openfgav1.WriteRequestDeletes{
+				TupleKeys: []*openfgav1.TupleKeyWithoutCondition{{
+					Object:   "document:1",
+					Relation: "viewer",
+					User:     "*",
+				}},
+			},
+			expectedResponse: &openfgav1.WriteResponse{},
+		},
+		{
 			name:    "delete_failure_with_invalid_user",
 			setMock: func(mockDatastore *mockstorage.MockOpenFGADatastore) {},
 			deletes: &openfgav1.WriteRequestDeletes{

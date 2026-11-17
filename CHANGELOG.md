@@ -17,6 +17,10 @@ Try to keep listed changes to a concise bulleted list of simple explanations of 
 - Various dependency updates. **Breaking (HTTP API):** grpc-gateway v2.33.0 no longer forwards `Grpc-Metadata-*` request headers to gRPC metadata, and rejects malformed query parameters (e.g. non-decimal float spellings, `field[key]` on non-map fields) that were previously accepted. [#3363](https://github.com/openfga/openfga/pull/3363)
 - PostgreSQL: `FindLatestAuthorizationModel` reads only the rows of the store's latest model instead of every model version, so Check and other requests without `authorization_model_id` no longer slow down as the model history grows. [#3377](https://github.com/openfga/openfga/pull/3377)
 
+### Removed
+- Removed the remaining schema version 1.0 code from the type system, tuple validation and Check. Schema 1.0 models were already rejected, so 1.1 and 1.2 models behave as before. [#3422](https://github.com/openfga/openfga/issues/3422)
+  - **Breaking change:** This only applies if you use openfga as a library. `typesystem.SchemaVersion1_0` was removed, and a `TypeSystem` built with `typesystem.New` from a model whose schema version is not 1.1 or 1.2 is now treated like a 1.1 model: `HasTypeInfo` returns true for every existing relation, and the commands in `pkg/server/commands` accept only users that are an object or an `object#relation` of a type in the model.
+
 ### Fixed
 - Improved error handling in graph evaluation and iterator processing.
 - Fixed `--request-timeout` not reaching Check, which always used the 3s default for the planner's penalty when a strategy errors. Setting it to a non-default value now changes Check's behavior. `server.WithRequestTimeout` now ignores values <= 0 and keeps the default. [#3400](https://github.com/openfga/openfga/pull/3400)
